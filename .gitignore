@@ -1,0 +1,6 @@
+.env
+*.yaml
+*.yml
+*:Zone.Identifier
+/.idea/
+/backend/repl

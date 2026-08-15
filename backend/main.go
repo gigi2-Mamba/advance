@@ -3,11 +3,44 @@
 package main
 
 import (
+	"context"
+	"fmt"
+	"log"
+
 	"github.com/cloudwego/hertz/pkg/app/server"
+
+	"rag-agent/internal/bootstrap"
+	"rag-agent/internal/config"
+	"rag-agent/pkg/logx"
 )
 
 func main() {
-	h := server.Default()
+	// 配置加载失败属于启动期致命错误
+	if err := config.Load(); err != nil {
+		logx.Error("main", "load config failed: %v", err)
+		log.Fatalf("load config failed: %v", err)
+	}
+	cfg := config.GlobalConfig
+	logx.Init(logx.Config{
+		LogDir:     cfg.Log.Dir,
+		MaxSize:    cfg.Log.MaxSize,
+		MaxBackups: cfg.Log.MaxBackups,
+		MaxAge:     cfg.Log.MaxAge,
+		Compress:   cfg.Log.Compress,
+		Debug:      cfg.Log.Debug,
+	})
+	logx.Info("main", "config loaded: llm.default=%s providers=%d", cfg.LLM.Default, len(cfg.LLM.Providers))
+
+	// 初始化所有基础设施依赖（MySQL / Redis / MCP），连接失败视为致命错误
+	if err := bootstrap.Init(context.Background(), cfg); err != nil {
+		logx.Error("main", "bootstrap init failed: %v", err)
+		log.Fatalf("bootstrap init failed: %v", err)
+	}
+	defer bootstrap.Shutdown()
+	defer logx.Close()
+
+	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
+	h := server.Default(server.WithHostPorts(addr))
 
 	register(h)
 	h.Spin()

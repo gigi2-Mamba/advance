@@ -3,13 +3,19 @@
 package main
 
 import (
+	handler "rag-agent/api/handler"
+
 	"github.com/cloudwego/hertz/pkg/app/server"
-	handler "rag-agent/biz/handler"
 )
 
 // customizeRegister registers customize routers.
 func customizedRegister(r *server.Hertz) {
 	r.GET("/ping", handler.Ping)
 
-	// your code ...
+	// 管理员介入接口：人工客服可查看/修正/重置 agent 的会话工作记忆。
+	// 鉴权待补，当前裸接口仅适用内网/开发期。
+	adminSessions := r.Group("/admin/sessions")
+	adminSessions.GET("/:id", handler.GetSession)
+	adminSessions.PATCH("/:id/memory", handler.UpdateMemory)
+	adminSessions.DELETE("/:id", handler.DeleteSession)
 }
